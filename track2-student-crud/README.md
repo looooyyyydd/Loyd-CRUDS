@@ -57,8 +57,6 @@ Install:
 5. **Git**
 6. **Flutter SDK** only if you want to run the mobile client
 
-Maven is optional when the included `apache-maven-*` folder is kept beside the project.
-
 ### 1. Clone the repository
 
 ```powershell
