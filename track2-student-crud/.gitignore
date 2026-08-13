@@ -1,0 +1,28 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Java / Maven
+backend/target/
+backend/data/
+*.log
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Flutter
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+
+# Environment
+.env
+*.env.local
+
+# OS
+.DS_Store
+Thumbs.db

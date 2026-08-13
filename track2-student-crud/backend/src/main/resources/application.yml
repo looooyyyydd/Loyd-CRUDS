@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: track2-student-crud
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/track2_crud}
+    username: ${DB_USERNAME:track2_user}
+    password: ${DB_PASSWORD:track2_password}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+
+app:
+  security:
+    admin-username: ${APP_ADMIN_USERNAME:admin}
+    admin-password: ${APP_ADMIN_PASSWORD:admin123}
+    jwt-secret: ${JWT_SECRET:change-this-development-secret-32chars-minimum}
+    jwt-expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
