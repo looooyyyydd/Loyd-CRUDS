@@ -11,6 +11,7 @@ public record StudentResponse(
         String fullName,
         String email,
         String course,
+        String courseDefinition,
         Integer yearLevel,
         Instant createdAt,
         Instant updatedAt) {
@@ -29,6 +30,7 @@ public record StudentResponse(
                 fullName,
                 student.getEmail(),
                 student.getCourse(),
+                student.getCourseDefinition(),
                 student.getYearLevel(),
                 student.getCreatedAt(),
                 student.getUpdatedAt());

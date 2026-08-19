@@ -1,16 +1,17 @@
 package com.track2.studentcrud.student;
 
-import com.track2.studentcrud.common.ConflictException;
-import com.track2.studentcrud.common.NotFoundException;
-import org.springframework.data.domain.Sort;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.track2.studentcrud.common.ConflictException;
+import com.track2.studentcrud.common.NotFoundException;
 
 @Service
 @Transactional
@@ -96,6 +97,7 @@ public class StudentService {
         student.setLastName(request.lastName().trim());
         student.setEmail(request.email().trim().toLowerCase(Locale.ROOT));
         student.setCourse(request.course().trim());
+        student.setCourseDefinition(request.courseDefinition().trim());
         student.setYearLevel(request.yearLevel());
     }
 

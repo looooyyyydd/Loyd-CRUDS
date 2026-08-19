@@ -10,11 +10,21 @@ const search = ref('')
 const students = ref([])
 const stats = ref({ totalStudents: 0, byCourse: {}, byYearLevel: {} })
 const dialog = ref(false)
+const courseDialog = ref(false)
 const deleteDialog = ref(false)
 const editingId = ref(null)
 const deletingStudent = ref(null)
 const loginForm = reactive({ username: 'admin', password: 'admin123' })
 const form = reactive(emptyStudent())
+const defaultCourseOptions = [
+  { code: 'BSCS', definition: 'Bachelor of Science in Computer Science' },
+  { code: 'BSIT', definition: 'Bachelor of Science in Information Technology' },
+  { code: 'BSEd', definition: 'Bachelor of Secondary Education' },
+  { code: 'BBA', definition: 'Bachelor of Business Administration' },
+]
+const courseOptions = ref(loadCourseOptions())
+const courseForm = reactive({ code: '', definition: '' })
+const courseError = ref('')
 
 const headers = [
   { title: 'Student No.', key: 'studentNumber' },
@@ -37,7 +47,17 @@ function emptyStudent() {
     lastName: '',
     email: '',
     course: 'BSCS',
+    courseDefinition: 'Bachelor of Science in Computer Science',
     yearLevel: 1,
+  }
+}
+
+function loadCourseOptions() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('track2-course-options') || 'null')
+    return Array.isArray(saved) && saved.length ? saved : [...defaultCourseOptions]
+  } catch {
+    return [...defaultCourseOptions]
   }
 }
 
@@ -87,6 +107,29 @@ function openCreate() {
   dialog.value = true
 }
 
+function openCourseDialog() {
+  courseForm.code = ''
+  courseForm.definition = ''
+  courseError.value = ''
+  courseDialog.value = true
+}
+
+function saveCourse() {
+  const code = courseForm.code.trim().toUpperCase()
+  const definition = courseForm.definition.trim()
+  if (!code || !definition) {
+    courseError.value = 'Course code and definition are required.'
+    return
+  }
+  if (courseOptions.value.some((option) => option.code === code)) {
+    courseError.value = 'That course code already exists.'
+    return
+  }
+  courseOptions.value.push({ code, definition })
+  localStorage.setItem('track2-course-options', JSON.stringify(courseOptions.value))
+  courseDialog.value = false
+}
+
 function openEdit(student) {
   editingId.value = student.id
   Object.assign(form, {
@@ -96,6 +139,7 @@ function openEdit(student) {
     lastName: student.lastName,
     email: student.email,
     course: student.course,
+    courseDefinition: student.courseDefinition || '',
     yearLevel: student.yearLevel,
   })
   dialog.value = true
@@ -203,6 +247,7 @@ onMounted(() => {
                 @click:clear="search = ''; refresh()"
               />
               <v-btn variant="outlined" prepend-icon="mdi-refresh" @click="refresh">Refresh</v-btn>
+              <v-btn variant="outlined" prepend-icon="mdi-book-plus" @click="openCourseDialog">Add Course</v-btn>
               <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreate">Add Student</v-btn>
             </v-card-title>
 
@@ -226,9 +271,19 @@ onMounted(() => {
               <v-col cols="12" md="4"><v-text-field v-model="form.firstName" label="First Name" /></v-col>
               <v-col cols="12" md="4"><v-text-field v-model="form.middleName" label="Middle Name" /></v-col>
               <v-col cols="12" md="4"><v-text-field v-model="form.lastName" label="Last Name" /></v-col>
-              <v-col cols="12" md="8"><v-text-field v-model="form.course" label="Course" /></v-col>
               <v-col cols="12" md="4">
-                <v-select v-model="form.yearLevel" :items="[1, 2, 3, 4, 5, 6]" label="Year Level" />
+                <v-select
+                  v-model="form.course"
+                  :items="courseOptions"
+                  item-title="code"
+                  item-value="code"
+                  label="Course Code"
+                  @update:model-value="form.courseDefinition = courseOptions.find((option) => option.code === form.course)?.definition || ''"
+                />
+              </v-col>
+              <v-col cols="12" md="8"><v-text-field v-model="form.courseDefinition" label="Course Definition" /></v-col>
+              <v-col cols="12" md="4">
+                <v-select v-model="form.yearLevel" :items="[1, 2, 3, 4]" label="Year Level" />
               </v-col>
             </v-row>
           </v-card-text>
@@ -236,6 +291,26 @@ onMounted(() => {
             <v-spacer />
             <v-btn @click="dialog = false">Cancel</v-btn>
             <v-btn color="primary" :loading="saving" @click="save">Save</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <v-dialog v-model="courseDialog" max-width="520">
+        <v-card rounded="xl">
+          <v-card-title class="pa-5">Add Course</v-card-title>
+          <v-card-text>
+            <v-alert v-if="courseError" type="error" class="mb-4" variant="tonal">{{ courseError }}</v-alert>
+            <v-text-field v-model="courseForm.code" label="Course Code" placeholder="BSCS" />
+            <v-text-field
+              v-model="courseForm.definition"
+              label="Course Definition"
+              placeholder="Bachelor of Science in Computer Science"
+            />
+          </v-card-text>
+          <v-card-actions class="pa-5 pt-0">
+            <v-spacer />
+            <v-btn @click="courseDialog = false">Cancel</v-btn>
+            <v-btn color="primary" @click="saveCourse">Add Course</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>

@@ -14,5 +14,6 @@ public record StudentRequest(
         @NotBlank @Size(max = 80) String lastName,
         @NotBlank @Email @Size(max = 150) String email,
         @NotBlank @Size(max = 100) String course,
-        @NotNull @Min(1) @Max(6) Integer yearLevel) {
+        @NotBlank @Size(max = 150) String courseDefinition,
+        @NotNull @Min(1) @Max(4) Integer yearLevel) {
 }

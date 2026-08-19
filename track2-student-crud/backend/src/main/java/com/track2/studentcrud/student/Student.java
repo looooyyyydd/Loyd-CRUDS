@@ -1,5 +1,7 @@
 package com.track2.studentcrud.student;
 
+import java.time.Instant;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -9,8 +11,6 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-
-import java.time.Instant;
 
 @Entity
 @Table(name = "students", uniqueConstraints = {
@@ -39,6 +39,9 @@ public class Student {
 
     @Column(nullable = false, length = 100)
     private String course;
+
+    @Column(name = "course_definition", length = 150)
+    private String courseDefinition;
 
     @Column(name = "year_level", nullable = false)
     private Integer yearLevel;
@@ -75,6 +78,8 @@ public class Student {
     public void setEmail(String email) { this.email = email; }
     public String getCourse() { return course; }
     public void setCourse(String course) { this.course = course; }
+    public String getCourseDefinition() { return courseDefinition; }
+    public void setCourseDefinition(String courseDefinition) { this.courseDefinition = courseDefinition; }
     public Integer getYearLevel() { return yearLevel; }
     public void setYearLevel(Integer yearLevel) { this.yearLevel = yearLevel; }
     public Instant getCreatedAt() { return createdAt; }
