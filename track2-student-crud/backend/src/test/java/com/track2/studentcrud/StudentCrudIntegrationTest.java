@@ -84,4 +84,108 @@ class StudentCrudIntegrationTest {
         mockMvc.perform(get("/api/students/{id}", id).header("Authorization", auth))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void courseCatalogApiWorks() throws Exception {
+        String loginBody = """
+                {"username":"admin","password":"admin123"}
+                """;
+        String loginJson = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String auth = "Bearer " + objectMapper.readTree(loginJson).get("token").asText();
+
+        String courseBody = """
+                {
+                  "code":"BSCS",
+                  "definition":"Bachelor of Science in Computer Science"
+                }
+                """;
+
+        mockMvc.perform(post("/api/courses")
+                        .header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(courseBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("BSCS"))
+                .andExpect(jsonPath("$.definition").value("Bachelor of Science in Computer Science"));
+
+        mockMvc.perform(get("/api/courses").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("BSCS"));
+    }
+
+    @Test
+    void enrollmentApiWorks() throws Exception {
+        String loginBody = """
+                {"username":"admin","password":"admin123"}
+                """;
+        String loginJson = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String auth = "Bearer " + objectMapper.readTree(loginJson).get("token").asText();
+
+        String studentBody = """
+                {
+                  "studentNumber":"2026-0002",
+                  "firstName":"Juan",
+                  "lastName":"Dela Cruz",
+                  "email":"juan@example.com",
+                  "course":"BSCS",
+                  "courseDefinition":"Bachelor of Science in Computer Science",
+                  "yearLevel":1
+                }
+                """;
+
+        String studentJson = mockMvc.perform(post("/api/students")
+                        .header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(studentBody))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Long studentId = objectMapper.readTree(studentJson).get("id").asLong();
+
+        String courseBody = """
+                {
+                  "code":"BSCS",
+                  "definition":"Bachelor of Science in Computer Science"
+                }
+                """;
+        mockMvc.perform(post("/api/courses")
+                        .header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(courseBody))
+                .andExpect(status().isCreated());
+
+        String enrollmentBody = """
+                {
+                  "sy":"2026-2027",
+                  "sem":"1st Sem",
+                  "status":"Active",
+                  "studentId":%d,
+                  "courseCode":"BSCS"
+                }
+                """.formatted(studentId);
+
+        mockMvc.perform(post("/api/enrollments")
+                        .header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(enrollmentBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sy").value("2026-2027"))
+                .andExpect(jsonPath("$.sem").value("1st Sem"))
+                .andExpect(jsonPath("$.status").value("Active"))
+                .andExpect(jsonPath("$.studentId").value(studentId.intValue()))
+                .andExpect(jsonPath("$.courseCode").value("BSCS"));
+
+        mockMvc.perform(get("/api/enrollments").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sy").value("2026-2027"));
+    }
 }

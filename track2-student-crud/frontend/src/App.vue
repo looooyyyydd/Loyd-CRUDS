@@ -8,6 +8,7 @@ const saving = ref(false)
 const error = ref('')
 const search = ref('')
 const students = ref([])
+const enrollments = ref([])
 const stats = ref({ totalStudents: 0, byCourse: {}, byYearLevel: {} })
 const dialog = ref(false)
 const courseDialog = ref(false)
@@ -16,6 +17,7 @@ const editingId = ref(null)
 const deletingStudent = ref(null)
 const loginForm = reactive({ username: 'admin', password: 'admin123' })
 const form = reactive(emptyStudent())
+const enrollmentForm = reactive({ sy: '', sem: '1st Sem', status: 'Active', studentId: '', courseCode: '' })
 const defaultCourseOptions = [
   { code: 'BSCS', definition: 'Bachelor of Science in Computer Science' },
   { code: 'BSIT', definition: 'Bachelor of Science in Information Technology' },
@@ -37,6 +39,13 @@ const headers = [
 
 const courseSummary = computed(() =>
   Object.entries(stats.value.byCourse || {}).sort((a, b) => b[1] - a[1])
+)
+
+const studentOptions = computed(() =>
+  students.value.map((student) => ({
+    id: Number(student.id),
+    title: `${student.studentNumber || student.id} - ${student.firstName || ''} ${student.lastName || ''}`.trim(),
+  }))
 )
 
 function emptyStudent() {
@@ -61,6 +70,29 @@ function loadCourseOptions() {
   }
 }
 
+async function syncCourseOptions() {
+  if (!loggedIn.value) {
+    courseOptions.value = loadCourseOptions()
+    return
+  }
+
+  try {
+    const courses = await api.listCourses()
+    if (Array.isArray(courses) && courses.length) {
+      courseOptions.value = courses.map((course) => ({
+        code: course.code,
+        definition: course.definition,
+      }))
+      localStorage.setItem('track2-course-options', JSON.stringify(courseOptions.value))
+      return
+    }
+  } catch {
+    // Fallback to locally stored options if the catalog is unavailable.
+  }
+
+  courseOptions.value = loadCourseOptions()
+}
+
 function resetForm() {
   Object.assign(form, emptyStudent())
   editingId.value = null
@@ -69,12 +101,15 @@ function resetForm() {
 async function login() {
   loading.value = true
   error.value = ''
+  api.logout()
   try {
     await api.login(loginForm.username, loginForm.password)
     loggedIn.value = true
     await refresh()
   } catch (e) {
-    error.value = e.message
+    error.value = e.message || 'Login failed. Check that the backend is running.'
+    api.logout()
+    loggedIn.value = false
   } finally {
     loading.value = false
   }
@@ -84,6 +119,7 @@ function logout() {
   api.logout()
   loggedIn.value = false
   students.value = []
+  enrollments.value = []
   stats.value = { totalStudents: 0, byCourse: {}, byYearLevel: {} }
 }
 
@@ -91,9 +127,15 @@ async function refresh() {
   loading.value = true
   error.value = ''
   try {
-    const [studentData, statData] = await Promise.all([api.listStudents(search.value), api.stats()])
+    const [studentData, statData, enrollmentData] = await Promise.all([
+      api.listStudents(search.value),
+      api.stats(),
+      api.listEnrollments(),
+    ])
     students.value = studentData
     stats.value = statData
+    enrollments.value = enrollmentData
+    await syncCourseOptions()
   } catch (e) {
     error.value = e.message
     if (!getToken()) loggedIn.value = false
@@ -114,7 +156,7 @@ function openCourseDialog() {
   courseDialog.value = true
 }
 
-function saveCourse() {
+async function saveCourse() {
   const code = courseForm.code.trim().toUpperCase()
   const definition = courseForm.definition.trim()
   if (!code || !definition) {
@@ -125,9 +167,17 @@ function saveCourse() {
     courseError.value = 'That course code already exists.'
     return
   }
-  courseOptions.value.push({ code, definition })
-  localStorage.setItem('track2-course-options', JSON.stringify(courseOptions.value))
-  courseDialog.value = false
+
+  try {
+    const created = await api.createCourse({ code, definition })
+    courseOptions.value.push({ code: created.code, definition: created.definition })
+    localStorage.setItem('track2-course-options', JSON.stringify(courseOptions.value))
+    courseDialog.value = false
+    courseForm.code = ''
+    courseForm.definition = ''
+  } catch (e) {
+    courseError.value = e.message
+  }
 }
 
 function openEdit(student) {
@@ -157,6 +207,7 @@ async function save() {
     await refresh()
   } catch (e) {
     error.value = e.message
+    if (!getToken()) loggedIn.value = false
   } finally {
     saving.value = false
   }
@@ -182,7 +233,54 @@ async function confirmDelete() {
   }
 }
 
+async function saveEnrollment() {
+  if (!loggedIn.value) {
+    error.value = 'You must login before saving an enrollment.'
+    return
+  }
+
+  if (!students.value.length) {
+    error.value = 'Create at least one student before saving an enrollment.'
+    return
+  }
+
+  const studentId = Number(enrollmentForm.studentId)
+  if (!Number.isInteger(studentId) || studentId <= 0) {
+    error.value = 'Please select a valid student.'
+    return
+  }
+
+  if (!enrollmentForm.sy.trim() || !enrollmentForm.sem.trim() || !enrollmentForm.status.trim() || !studentId || !enrollmentForm.courseCode.trim()) {
+    error.value = 'SY, sem, status, student ID, and course code are required.'
+    return
+  }
+
+  saving.value = true
+  error.value = ''
+  try {
+    await api.createEnrollment({
+      sy: enrollmentForm.sy.trim(),
+      sem: enrollmentForm.sem.trim(),
+      status: enrollmentForm.status.trim(),
+      studentId,
+      courseCode: enrollmentForm.courseCode.trim().toUpperCase(),
+    })
+    enrollmentForm.sy = ''
+    enrollmentForm.sem = '1st Sem'
+    enrollmentForm.status = 'Active'
+    enrollmentForm.studentId = ''
+    enrollmentForm.courseCode = ''
+    await refresh()
+  } catch (e) {
+    error.value = e.message
+    if (!getToken()) loggedIn.value = false
+  } finally {
+    saving.value = false
+  }
+}
+
 onMounted(() => {
+  courseOptions.value = loadCourseOptions()
   if (loggedIn.value) refresh()
 })
 </script>
@@ -231,6 +329,52 @@ onMounted(() => {
               </v-card>
             </v-col>
           </v-row>
+
+          <v-card rounded="xl" elevation="1" class="mb-6">
+            <v-card-title class="pa-5">Enrollments</v-card-title>
+            <v-card-text>
+              <v-row>
+                <v-col cols="12" md="3">
+                  <v-text-field v-model="enrollmentForm.sy" label="SY" placeholder="2026-2027" />
+                </v-col>
+                <v-col cols="12" md="3">
+                  <v-select v-model="enrollmentForm.sem" :items="['1st Sem', '2nd Sem']" label="Sem" />
+                </v-col>
+                <v-col cols="12" md="3">
+                  <v-select v-model="enrollmentForm.status" :items="['Active', 'Pending', 'Completed', 'Dropped']" label="Status" />
+                </v-col>
+                <v-col cols="12" md="3">
+                  <v-select
+                    v-model="enrollmentForm.studentId"
+                    :items="studentOptions"
+                    item-title="title"
+                    item-value="id"
+                    label="Student"
+                    :disabled="!students.length"
+                    clearable
+                  />
+                </v-col>
+                <v-col cols="12" md="4">
+                  <v-select
+                    v-model="enrollmentForm.courseCode"
+                    :items="courseOptions"
+                    item-title="code"
+                    item-value="code"
+                    label="Course Code"
+                  />
+                </v-col>
+              </v-row>
+              <div class="d-flex justify-end">
+                <v-btn color="primary" @click="saveEnrollment" :disabled="!loggedIn || !students.length">Save Enrollment</v-btn>
+              </div>
+              <v-list v-if="enrollments.length" density="compact" class="mt-4">
+                <v-list-item v-for="item in enrollments" :key="`${item.sy}-${item.sem}-${item.studentId}-${item.courseCode}`">
+                  <v-list-item-title>{{ item.sy }} · {{ item.sem }} · {{ item.status }} · Student #{{ item.studentId }} · {{ item.courseCode }}</v-list-item-title>
+                </v-list-item>
+              </v-list>
+              <div v-else class="text-medium-emphasis mt-4">No enrollments yet.</div>
+            </v-card-text>
+          </v-card>
 
           <v-card rounded="xl" elevation="1">
             <v-card-title class="d-flex flex-wrap ga-3 align-center pa-5">

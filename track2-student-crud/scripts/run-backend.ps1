@@ -2,6 +2,39 @@ $ErrorActionPreference = "Stop"
 $root = Join-Path $PSScriptRoot ".."
 $envFile = Join-Path $root ".env"
 
+function Resolve-JavaHome {
+    $javaHome = $null
+
+    if ($env:JAVA_HOME) {
+        $candidate = [System.IO.Path]::TrimEndingDirectorySeparator($env:JAVA_HOME)
+        if (Test-Path (Join-Path $candidate 'bin\java.exe')) {
+            return $candidate
+        }
+    }
+
+    $candidateRoots = @(
+        'C:\Program Files\Microsoft',
+        'C:\Program Files\Eclipse Adoptium',
+        'C:\Users\SBC-MLANG\AppData\Local\Programs\Eclipse Adoptium',
+        'C:\Program Files\Java'
+    )
+
+    foreach ($candidateRoot in $candidateRoots) {
+        if (-not (Test-Path $candidateRoot)) { continue }
+
+        $javaHome = Get-ChildItem -Path $candidateRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.FullName 'bin\java.exe') } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+
+        if ($javaHome) {
+            return $javaHome.FullName
+        }
+    }
+
+    return $null
+}
+
 if (Test-Path $envFile) {
     Get-Content $envFile | ForEach-Object {
         $line = $_.Trim()
@@ -23,6 +56,16 @@ if ([string]::IsNullOrWhiteSpace($env:DB_URL)) {
 }
 
 Set-Location (Join-Path $root "backend")
+
+$javaHome = Resolve-JavaHome
+if ($javaHome) {
+    $env:JAVA_HOME = $javaHome
+    $env:PATH = "$javaHome\bin;$env:PATH"
+    Write-Host "Using Java from: $javaHome"
+} else {
+    Write-Error "Java not found. Install JDK 21+ and reopen PowerShell."
+    exit 1
+}
 
 # Prefer a system Maven installation, but also support the portable Maven
 # folder shipped beside the project download.

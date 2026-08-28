@@ -6,5 +6,8 @@ export default defineConfig({
   plugins: [vue(), vuetify({ autoImport: true })],
   server: {
     port: 5173,
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
   },
 })
